@@ -1,3 +1,4 @@
+Writing
 <!doctype html>
 <html lang="en">
 <head>
@@ -72,7 +73,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DRIsHkdAHPYyqvM6b5LV0w_ZPX0swPd
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
 let client = null, currentUser = null, channel = null;
-let reactionsByMsg = {}; // message_id -> [{emoji, user_id}]
+let reactionsByMsg = {};
 let pickerForMsgId = null;
 const REACT_EMOJIS = ["❤️","🔥","👍","😂","🎸","🥁"];
 const setStatus = (s) => statusEl.textContent = s;
@@ -83,7 +84,7 @@ if (ready && window.supabase) {
 } else {
   setStatus("Setup needed: add your Supabase publishable key in index.html.");
 }
-function safeText(s){return String(s ?? "").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function safeText(s){return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function renderReactions(el, msgId){
   let wrap = el.querySelector(".reactions");
   if(!wrap){ wrap=document.createElement("div"); wrap.className="reactions"; el.appendChild(wrap); }
@@ -110,9 +111,8 @@ function renderMessage(m){
   const date = new Date(m.created_at);
   el.innerHTML = `<div class="meta"><b>${safeText(m.nickname)}</b><span class="time">${date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span></div><div class="body">${safeText(m.content)}</div>`;
   el.dataset.id = m.id;
-  // Long-press to react
   let pressTimer=null, moved=false;
-  const startPress=(e)=>{ moved=false; el.classList.add("pressing"); pressTimer=setTimeout(()=>{ if(!moved) showPicker(m.id); },400); };
+  const startPress=()=>{ moved=false; el.classList.add("pressing"); pressTimer=setTimeout(()=>{ if(!moved) showPicker(m.id); },400); };
   const cancelPress=()=>{ el.classList.remove("pressing"); if(pressTimer) clearTimeout(pressTimer); };
   el.addEventListener("touchstart", startPress, {passive:true});
   el.addEventListener("touchmove", ()=>{ moved=true; cancelPress(); }, {passive:true});
@@ -184,7 +184,8 @@ async function afterLogin(user){
   const nickname = user.user_metadata?.nickname || "Musician";
   $("who").textContent = nickname;
   $("signinBtn").textContent = "Change Nickname";
-  $("messageInput").disabled = false; $("sendBtn").disabled = false;
+  $("messageInput").disabled = false;
+  $("sendBtn").disabled = false;
   setStatus("Connected. Say hello!");
   await loadMessages();
   if(channel) await client.removeChannel(channel);
@@ -208,32 +209,52 @@ async function afterLogin(user){
 }
 $("signinBtn").onclick=()=>{$("nicknameModal").classList.add("show");$("nicknameInput").focus();};
 $("cancelBtn").onclick=()=>$("nicknameModal").classList.remove("show");
+
 $("joinBtn").onclick=async()=>{
   const nickname=$("nicknameInput").value.trim();
   if(!nickname){$("nicknameInput").focus();return;}
   if(!client){setStatus("Add the publishable key first.");return;}
   $("joinBtn").disabled=true;
-  const {data,error}=await client.auth.signInAnonymously({options:{data:[STRIPPED]
-  $("joinBtn").disabled=false;
-  if(error){setStatus("Sign-in failed: "+error.message+" Check that Anonymous Sign-Ins are enabled in Supabase.");return;}
-  $("nicknameModal").classList.remove("show");
-  if(data.user) await afterLogin(data.user);
+  setStatus("Joining chat...");
+  try {
+    const {data,error}=await client.auth.signInAnonymously({
+      options:{data:{nickname}}
+    });
+    if(error) throw error;
+    $("nicknameModal").classList.remove("show");
+    if(data.user) await afterLogin(data.user);
+  } catch(error) {
+    setStatus("Sign-in failed: "+error.message+" Check that Anonymous Sign-Ins are enabled in Supabase.");
+  } finally {
+    $("joinBtn").disabled=false;
+  }
 };
+
 async function send(){
-  const content=$("messageInput").value.trim();
+  const input=$("messageInput");
+  const content=input.value.trim();
   if(!content||!currentUser)return;
   $("sendBtn").disabled=true;
   const nickname=currentUser.user_metadata?.nickname || "Musician";
   const {error}=await client.from("messages").insert({user_id:currentUser.id,nickname,content});
   $("sendBtn").disabled=false;
   if(error){setStatus("Message not sent: "+error.message);return;}
-  $("messageInput").value="";
-  $("messageInput").style.height="48px";
-  $("messageInput").blur();
+  input.value="";
+  input.style.height="48px";
+  input.blur();
 }
 $("sendBtn").onclick=send;
-$("messageInput").addEventListener("focus",()=>{ setTimeout(()=>{ const m=$("messages"); m.scrollTop=m.scrollHeight; },120); });
-$("messageInput").addEventListener("input",()=>{ const ta=$("messageInput"); ta.style.height="48px"; ta.style.height=Math.min(ta.scrollHeight,120)+"px"; });
-$("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});
+$("messageInput").addEventListener("focus",()=>{
+  setTimeout(()=>{ const m=$("messages"); m.scrollTop=m.scrollHeight; },120);
+});
+$("messageInput").addEventListener("input",()=>{
+  const ta=$("messageInput");
+  ta.style.height="48px";
+  ta.style.height=Math.min(ta.scrollHeight,120)+"px";
+});
+$("messageInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}
+});
 </script>
-</body></html>
+</body>
+</html>
