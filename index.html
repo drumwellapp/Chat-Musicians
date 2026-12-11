@@ -66,8 +66,7 @@ const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
 let client = null, currentUser = null, channel = null;
 const setStatus = (s) => statusEl.textContent = s;
-const ready = SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_") &&
-              SUPABASE_PUBLISHABLE_KEY !== "sb_publishable_DRIsHkdAHPYyqvM6b5LV0w_ZPX0swPd";
+const ready = SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
 if (ready && window.supabase) {
   client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   start();
