@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101713">
+<title>Chat Musicians</title>
+<style>
+:root{color-scheme:dark;--bg:#0c110e;--panel:#141d18;--panel2:#1b2821;--line:#29382f;--green:#9be7b0;--muted:#9aaba0;--white:#f3f8f4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+.app{max-width:850px;margin:auto;min-height:100dvh;display:flex;flex-direction:column;padding:0 14px}
+header{height:68px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:19px}.logo{width:38px;height:38px;border-radius:12px;background:#213c2b;color:var(--green);display:grid;place-items:center;font-size:20px}
+button{border:0;border-radius:12px;background:var(--green);color:#102016;font-weight:700;padding:11px 15px;font-size:14px;cursor:pointer}
+button.secondary{background:var(--panel2);color:var(--white);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.room{padding:13px 2px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px}
+.room strong{color:var(--green);font-size:14px}
+#messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 0 20px;min-height:250px}
+.msg{max-width:88%;align-self:flex-start;background:var(--panel);border:1px solid var(--line);padding:10px 13px;border-radius:15px 15px 15px 4px;overflow-wrap:anywhere}
+.msg.mine{align-self:flex-end;background:#1c3425;border-color:#31543c;border-radius:15px 15px 4px 15px}
+.meta{display:flex;gap:9px;align-items:center;margin-bottom:4px;font-size:12px;color:var(--muted)}
+.meta b{color:var(--green)}.time{font-variant-numeric:tabular-nums}.body{white-space:pre-wrap;line-height:1.4}
+.empty{margin:auto;text-align:center;color:var(--muted);padding:35px 15px}.empty b{display:block;color:var(--white);font-size:18px;margin-bottom:6px}
+.composer{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 20%);padding:14px 0 calc(14px + env(safe-area-inset-bottom));display:flex;gap:9px}
+textarea{resize:none;min-height:48px;max-height:120px;flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--white);padding:13px;font:inherit;outline:none}
+textarea:focus,input:focus{border-color:var(--green)}
+.status{font-size:12px;color:var(--muted);padding:0 2px 10px;min-height:20px}
+.modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+.modal.show{display:flex}.dialog{width:min(100%,390px);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px}
+.dialog h2{margin:0 0 7px}.dialog p{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 16px}
+input{width:100%;background:#0d1510;border:1px solid var(--line);border-radius:12px;color:var(--white);padding:13px;font:inherit;margin-bottom:12px}
+.actions{display:flex;gap:9px;justify-content:flex-end}
+.notice{font-size:12px;color:var(--muted);text-align:center;padding:0 0 8px}
+@media(min-width:700px){.app{padding:0 22px}header{height:76px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="brand"><div class="logo">♫</div><span>Chat Musicians</span></div>
+ <button id="signinBtn">Sign In</button>
+</header>
+<div class="room"><span>PUBLIC MUSICIAN ROOM</span><strong id="who">Not signed in</strong></div>
+<main id="messages"><div class="empty"><b>Welcome to Chat Musicians</b>Sign in with a nickname to join the conversation.</div></main>
+<div class="status" id="status">Connect your Supabase project to start chatting.</div>
+<div class="composer">
+ <textarea id="messageInput" maxlength="1000" rows="1" placeholder="Write a message..." disabled></textarea>
+ <button id="sendBtn" disabled>Send</button>
+</div>
+<div class="notice">Messages are automatically deleted after 1 hour.</div>
+</div>
+<div class="modal" id="nicknameModal">
+ <div class="dialog">
+  <h2>Join the chat</h2>
+  <p>Choose a nickname. No email or password needed.</p>
+  <input id="nicknameInput" maxlength="24" placeholder="Your nickname" autocomplete="nickname">
+  <div class="actions"><button class="secondary" id="cancelBtn">Cancel</button><button id="joinBtn">Join Chat</button></div>
+ </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://rxhzdqguujysrrnjyery.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DRIsHkdAHPYyqvM6b5LV0w_ZPX0swPd";
+const $ = (id) => document.getElementById(id);
+const statusEl = $("status");
+let client = null, currentUser = null, channel = null;
+const setStatus = (s) => statusEl.textContent = s;
+const ready = SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_") &&
+              SUPABASE_PUBLISHABLE_KEY !== "sb_publishable_DRIsHkdAHPYyqvM6b5LV0w_ZPX0swPd";
+if (ready && window.supabase) {
+  client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  start();
+} else {
+  setStatus("Setup needed: add your Supabase publishable key in index.html.");
+}
+function safeText(s){return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function renderMessage(m){
+  const empty = $("messages").querySelector(".empty"); if(empty) empty.remove();
+  const el = document.createElement("div");
+  el.className = "msg" + (currentUser && m.user_id === currentUser.id ? " mine" : "");
+  const date = new Date(m.created_at);
+  el.innerHTML = `<div class="meta"><b>${safeText(m.nickname)}</b><span class="time">${date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</span></div><div class="body">${safeText(m.content)}</div>`;
+  el.dataset.id = m.id;
+  $("messages").appendChild(el);
+  $("messages").scrollTop = $("messages").scrollHeight;
+}
+async function loadMessages(){
+  const {data,error} = await client.from("messages").select("*").order("created_at",{ascending:true}).limit(100);
+  if(error){setStatus("Could not load messages: " + error.message);return;}
+  $("messages").innerHTML = "";
+  if(!data.length){$("messages").innerHTML='<div class="empty"><b>No messages yet</b>Start the conversation!</div>';return;}
+  data.forEach(renderMessage);
+}
+async function start(){
+  const {data:{session}} = await client.auth.getSession();
+  if(session?.user) await afterLogin(session.user);
+  client.auth.onAuthStateChange((_event,session)=>{if(session?.user) afterLogin(session.user);});
+}
+async function afterLogin(user){
+  currentUser = user;
+  const nickname = user.user_metadata?.nickname || "Musician";
+  $("who").textContent = nickname;
+  $("signinBtn").textContent = "Change Nickname";
+  $("messageInput").disabled = false; $("sendBtn").disabled = false;
+  setStatus("Connected. Say hello!");
+  await loadMessages();
+  if(channel) await client.removeChannel(channel);
+  channel = client.channel("public-chat-room").on("postgres_changes",
+    {event:"INSERT",schema:"public",table:"messages"}, payload=>{
+      if(!$("messages").querySelector(`[data-id="${payload.new.id}"]`)) renderMessage(payload.new);
+    }).on("postgres_changes",
+    {event:"DELETE",schema:"public",table:"messages"}, payload=>{
+      const el = $("messages").querySelector(`[data-id="${payload.old.id}"]`); if(el) el.remove();
+    }).subscribe();
+}
+$("signinBtn").onclick=()=>{$("nicknameModal").classList.add("show");$("nicknameInput").focus();};
+$("cancelBtn").onclick=()=>$("nicknameModal").classList.remove("show");
+$("joinBtn").onclick=async()=>{
+  const nickname=$("nicknameInput").value.trim();
+  if(!nickname){$("nicknameInput").focus();return;}
+  if(!client){setStatus("Add the publishable key first.");return;}
+  $("joinBtn").disabled=true;
+  const {data,error}=await client.auth.signInAnonymously({options:{data:{nickname}}});
+  $("joinBtn").disabled=false;
+  if(error){setStatus("Sign-in failed: "+error.message+" Check that Anonymous Sign-Ins are enabled in Supabase.");return;}
+  $("nicknameModal").classList.remove("show");
+  if(data.user) await afterLogin(data.user);
+};
+async function send(){
+  const content=$("messageInput").value.trim();
+  if(!content||!currentUser)return;
+  $("sendBtn").disabled=true;
+  const nickname=currentUser.user_metadata?.nickname || "Musician";
+  const {error}=await client.from("messages").insert({user_id:currentUser.id,nickname,content});
+  $("sendBtn").disabled=false;
+  if(error){setStatus("Message not sent: "+error.message);return;}
+  $("messageInput").value="";
+  $("messageInput").focus();
+}
+$("sendBtn").onclick=send;
+$("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});
+</script>
+</body></html>
