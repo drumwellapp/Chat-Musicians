@@ -265,6 +265,28 @@ async function send(){
   }
 }
 
+$("sendBtn").onclick=send;
+
+$("messageInput").addEventListener("focus",()=>{
+  setTimeout(()=>{
+    const m=$("messages");
+    m.scrollTop=m.scrollHeight;
+  },120);
+});
+
+$("messageInput").addEventListener("input",()=>{
+  const ta=$("messageInput");
+  ta.style.height="48px";
+  ta.style.height=Math.min(ta.scrollHeight,120)+"px";
+});
+
+$("messageInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey){
+    e.preventDefault();
+    send();
+  }
+});
+
 </script>
 </body>
 </html>
