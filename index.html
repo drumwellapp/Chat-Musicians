@@ -135,7 +135,7 @@ async function send(){
   $("sendBtn").disabled=false;
   if(error){setStatus("Message not sent: "+error.message);return;}
   $("messageInput").value="";
-  $("messageInput").focus();
+  $("messageInput").blur();
 }
 $("sendBtn").onclick=send;
 $("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});
