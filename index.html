@@ -230,31 +230,41 @@ $("joinBtn").onclick=async()=>{
   }
 };
 
+
 async function send(){
   const input=$("messageInput");
   const content=input.value.trim();
   if(!content||!currentUser)return;
-  $("sendBtn").disabled=true;
+
+  const btn=$("sendBtn");
+  if(btn.disabled)return;
+
+  btn.disabled=true;
+
   const nickname=currentUser.user_metadata?.nickname || "Musician";
-  const {error}=await client.from("messages").insert({user_id:currentUser.id,nickname,content});
-  $("sendBtn").disabled=false;
-  if(error){setStatus("Message not sent: "+error.message);return;}
+
+  // Clear immediately
   input.value="";
   input.style.height="48px";
   input.blur();
+
+  try {
+    const {error}=await client.from("messages").insert({
+      user_id:currentUser.id,
+      nickname,
+      content
+    });
+
+    if(error) throw error;
+
+  } catch(error) {
+    setStatus("Message not sent: "+error.message);
+    input.value=content;
+  } finally {
+    btn.disabled=false;
+  }
 }
-$("sendBtn").onclick=send;
-$("messageInput").addEventListener("focus",()=>{
-  setTimeout(()=>{ const m=$("messages"); m.scrollTop=m.scrollHeight; },120);
-});
-$("messageInput").addEventListener("input",()=>{
-  const ta=$("messageInput");
-  ta.style.height="48px";
-  ta.style.height=Math.min(ta.scrollHeight,120)+"px";
-});
-$("messageInput").addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}
-});
+
 </script>
 </body>
 </html>
